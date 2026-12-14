@@ -1,0 +1,1 @@
+﻿Get-Clipboard | Out-File -FilePath "report.txt" -Encoding utf8

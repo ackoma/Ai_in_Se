@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Stockout Alerter — Input & Workflow</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 680px; margin: 30px auto; padding: 0 16px; background: #f6f8fa; }
+    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 18px; }
+    label { display: block; margin-top: 10px; font-weight: bold; font-size: 14px; }
+    input, select { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+    button { margin-top: 14px; padding: 10px 16px; background: #1f6feb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+    button:hover { background: #1558c0; }
+    .nav { margin-bottom: 14px; }
+    .nav a { margin-right: 14px; text-decoration: none; color: #1f6feb; font-weight: bold; }
+    .msg { margin-top: 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <a href="/input">1. Stock Input UI</a>
+    <a href="/results">2. Results & Alerts UI</a>
+  </div>
+
+  <div class="card">
+    <h2>Step A: Staff Authentication</h2>
+    <label>Username <input id="username" value="manager" /></label>
+    <label>Password <input id="password" type="password" value="stock123" /></label>
+    <button onclick="login()">Sign In</button>
+    <div id="authMsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Step B: Inventory & Sales Input</h2>
+    <label>Product ID <input id="product_id" value="P0001" /></label>
+    <label>Category
+      <select id="category">
+        <option value="Groceries">Groceries</option>
+        <option value="Toys">Toys</option>
+        <option value="Electronics">Electronics</option>
+        <option value="Furniture">Furniture</option>
+        <option value="Clothing">Clothing</option>
+      </select>
+    </label>
+    <label>Inventory Level <input id="inventory_level" type="number" value="40" /></label>
+    <label>Units Sold (daily) <input id="units_sold" type="number" value="25" /></label>
+    <label>Units Ordered <input id="units_ordered" type="number" value="10" /></label>
+    <label>Demand Forecast <input id="demand_forecast" type="number" value="30" /></label>
+    <label>Price <input id="price" type="number" step="0.01" value="45.00" /></label>
+    <label>Discount (%) <input id="discount" type="number" value="10" /></label>
+    <label>Competitor Pricing <input id="competitor_pricing" type="number" step="0.01" value="44.00" /></label>
+    <label>Holiday / Promotion (0 or 1) <input id="holiday_promotion" type="number" min="0" max="1" value="0" /></label>
+    <button onclick="submitPrediction()">Run Stockout Prediction</button>
+    <div id="predMsg" class="msg"></div>
+  </div>
+
+  <script>
+    async function login() {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: document.getElementById("username").value,
+          password: document.getElementById("password").value
+        })
+      });
+      const data = await res.json();
+      const el = document.getElementById("authMsg");
+      if (res.ok) {
+        localStorage.setItem("stockout_token", data.token);
+        el.style.color = "green";
+        el.textContent = "Logged in as " + data.username;
+      } else {
+        el.style.color = "crimson";
+        el.textContent = data.error || "Login failed";
+      }
+    }
+
+    async function submitPrediction() {
+      const token = localStorage.getItem("stockout_token");
+      const el = document.getElementById("predMsg");
+      if (!token) {
+        el.style.color = "crimson";
+        el.textContent = "Please sign in first.";
+        return;
+      }
+      const payload = {
+        product_id: document.getElementById("product_id").value,
+        category: document.getElementById("category").value,
+        inventory_level: Number(document.getElementById("inventory_level").value),
+        units_sold: Number(document.getElementById("units_sold").value),
+        units_ordered: Number(document.getElementById("units_ordered").value),
+        demand_forecast: Number(document.getElementById("demand_forecast").value),
+        price: Number(document.getElementById("price").value),
+        discount: Number(document.getElementById("discount").value),
+        competitor_pricing: Number(document.getElementById("competitor_pricing").value),
+        holiday_promotion: Number(document.getElementById("holiday_promotion").value)
+      };
+      const res = await fetch("/api/predict", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        localStorage.setItem("latest_prediction", JSON.stringify(data));
+        el.style.color = "green";
+        el.innerHTML = `Prediction complete (${data.severity}) — <a href="/results">View Results Dashboard</a>`;
+      } else {
+        el.style.color = "crimson";
+        el.textContent = data.error || "Prediction failed";
+      }
+    }
+  </script>
+</body>
+</html>
